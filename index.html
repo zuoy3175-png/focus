@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>foucus 背词</title>
+<script src="data/appearance.js"></script>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#151a22; --panel2:#1b212b; --line:#28303c;
+    --fg:#e9eef5; --muted:#8b95a7; --dim:#5f6a7c;
+    --blue:#4f8cff; --amber:#ffb454; --green:#4ecb8e; --purple:#b98cff; --red:#ff6b6b;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  [hidden]{display:none!important}
+  button:disabled{opacity:.4;cursor:default}
+  button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+  body{
+    background:var(--bg); color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased; overflow:hidden;display:flex;flex-direction:column;
+  }
+  .view{display:none;height:100vh;height:100dvh;flex-direction:column}
+  .view.on{display:flex;flex:1;min-height:0;height:auto}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  input,select{font-family:inherit}
+
+  /* ============ 选词台 ============ */
+  .bar{
+    display:flex;align-items:center;gap:12px;padding:14px 20px;
+    border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap;
+  }
+  .brand{font-size:16px;font-weight:600;letter-spacing:.5px;white-space:nowrap}
+  .brand span{color:var(--blue)}
+  .stat{font-size:12px;color:var(--muted);white-space:nowrap}
+  .stat b{color:var(--fg);font-weight:600}
+  .grow{flex:1}
+  .search{
+    background:var(--panel2);border:1px solid var(--line);color:var(--fg);
+    padding:8px 12px;border-radius:9px;font-size:14px;width:230px;outline:none;
+  }
+  .search:focus{border-color:var(--blue)}
+  .tabs{display:flex;gap:4px;background:var(--panel2);padding:3px;border-radius:10px;border:1px solid var(--line)}
+  .tab{padding:6px 12px;border-radius:7px;font-size:13px;color:var(--muted);white-space:nowrap}
+  .tab.on{background:var(--blue);color:#fff;font-weight:500}
+  .btn{
+    padding:8px 14px;border-radius:9px;font-size:13px;background:var(--panel2);
+    border:1px solid var(--line);color:var(--fg);white-space:nowrap;transition:.15s;
+  }
+  .btn:hover{border-color:var(--dim);background:var(--hover)}
+  .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+  .btn.primary:hover{background:var(--primary)}
+  .btn.ghost{background:transparent}
+  .btn.on{background:var(--panel2);border-color:var(--dim);color:var(--green)}
+
+  .listwrap{flex:1;min-height:0;overflow-y:auto;padding:0 20px 12px}
+  .row{
+    display:flex;align-items:center;gap:14px;padding:9px 12px;border-radius:10px;
+    border-bottom:1px solid var(--line);font-size:14px;
+  }
+  .row:hover{background:var(--panel)}
+  .row.out{opacity:.38}
+  .row .w{font-weight:600;min-width:190px;font-size:15px;letter-spacing:.3px}
+  .row.out .w{text-decoration:line-through}
+  .row .t{color:var(--muted);flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tag{font-size:11px;padding:2px 7px;border-radius:6px;white-space:nowrap;border:1px solid}
+  .tag.cur{color:var(--purple);border-color:var(--line);background:var(--panel2)}
+  .tag.mk{color:var(--dim);border-color:var(--line)}
+  .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;background:#31394a}
+  .dot.s1{background:var(--red)} .dot.s2{background:var(--amber)} .dot.s3{background:var(--green)}
+  .row .keep{
+    width:30px;height:30px;border-radius:8px;border:1px solid var(--line);
+    display:grid;place-items:center;font-size:14px;color:var(--muted);flex:0 0 auto;
+  }
+  .row .keep:hover{border-color:var(--dim)}
+  .row.out .keep{background:var(--panel2);border-color:var(--line);color:var(--red)}
+  .foot{
+    flex-shrink:0;padding:14px 20px;
+    background:linear-gradient(to top,var(--bg) 65%,transparent);
+    display:flex;align-items:center;gap:14px;justify-content:flex-end;pointer-events:none;
+  }
+  .foot > *{pointer-events:auto}
+  .foot .hint{font-size:12px;color:var(--dim);margin-right:auto}
+  .pager{display:flex;gap:6px;align-items:center;justify-content:center;padding:16px 0 6px;color:var(--muted);font-size:13px}
+  .pager button{padding:5px 11px;border-radius:7px;border:1px solid var(--line);background:var(--panel);font-size:13px}
+  .pager button:disabled{opacity:.35;cursor:default}
+
+  /* ============ 学习卡 ============ */
+  #study{background:radial-gradient(1100px 600px at 50% -8%,#182131 0%,var(--bg) 62%)}
+  .stop{display:flex;align-items:center;gap:16px;padding:14px 22px;font-size:13px;color:var(--muted)}
+  .pbar{flex:1;height:4px;background:var(--panel2);border-radius:99px;overflow:hidden}
+  .pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--purple));width:0;transition:width .25s}
+  .cardwrap{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;padding:22px 22px 30px}
+  .card{width:100%;max-width:760px;display:flex;flex-direction:column;align-items:center}
+  .word{
+    font-size:clamp(40px,7.5vw,78px);font-weight:200;letter-spacing:.06em;
+    text-align:center;line-height:1.15;margin:2vh 0 0;word-break:break-all;
+  }
+  .wordline{display:flex;align-items:center;justify-content:center;gap:14px;max-width:100%}
+  .wordline .word{min-width:0}
+  .word-toggle{border-radius:10px;cursor:pointer}
+  .word-toggle .word-root{color:var(--purple);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.12em}
+  .word-toggle .word-plus{font-size:.45em;letter-spacing:0;color:var(--purple);vertical-align:middle}
+  .star{flex-shrink:0;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--muted);width:42px;height:42px;font-size:25px;line-height:1}
+  .star.on{color:var(--amber);border-color:var(--amber)}
+  .row .star{width:30px;height:30px;font-size:19px}
+  .undo-bar{padding:8px 16px;text-align:center;font-size:13px;color:var(--muted);flex-shrink:0}
+  .undo-bar button{color:var(--blue);margin-left:8px;text-decoration:underline}
+  #studyModes{flex-shrink:0}
+  .phonetic{margin-top:14px;color:var(--muted);font-size:clamp(18px,3vw,25px);line-height:1.5;text-align:center;overflow-wrap:anywhere}
+  .phonetic-row{display:flex;align-items:baseline;justify-content:center;gap:10px}
+  .phonetic-row+.phonetic-row{margin-top:2px}
+  .phonetic .accent{min-width:32px;font-size:12px;color:var(--dim);text-align:right;vertical-align:middle}
+  .cue{margin-top:22px;font-size:13px;color:var(--dim);letter-spacing:2px;text-align:center}
+  .cue kbd{
+    background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;
+    border-radius:6px;padding:2px 9px;font-family:inherit;color:var(--muted);font-size:12px;
+  }
+  .reveal{width:100%;margin-top:30px;opacity:0;transform:translateY(8px);
+    transition:opacity .22s,transform .22s;pointer-events:none;height:0;overflow:hidden}
+  .reveal.on{opacity:1;transform:none;pointer-events:auto;height:auto;overflow:visible}
+  .sec{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-bottom:14px}
+  .sec h3{font-size:12px;letter-spacing:2px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .sec h3 i{width:7px;height:7px;border-radius:50%;display:inline-block}
+  .sec.def h3{color:var(--muted)} .sec.def h3 i{background:var(--muted)}
+  .txt{font-size:17px;line-height:1.9;color:#cdd6e2}
+  .reveal-button{margin-top:30px;padding:12px 24px}
+  .sbtns{
+    flex-shrink:0;padding:16px 22px;
+    background:linear-gradient(to top,var(--bg) 62%,transparent);
+    display:flex;gap:10px;justify-content:center;flex-wrap:wrap;pointer-events:none;
+  }
+  .sbtns > *{pointer-events:auto}
+  .kbtn{
+    display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:11px;
+    background:var(--panel);border:1px solid var(--line);font-size:13.5px;transition:background-color .15s,border-color .15s;
+  }
+  .kbtn:hover{background:var(--panel2)}
+  .kbtn u{text-decoration:none;font-size:11px;color:var(--dim);border:1px solid var(--line);
+    border-radius:5px;padding:0 5px;line-height:17px}
+  .kbtn.on{background:var(--panel2);border-color:var(--dim)}
+  .empty{text-align:center;color:var(--muted);padding:80px 20px;line-height:2}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#252c38;border-radius:9px;border:3px solid var(--bg)}
+  ::-webkit-scrollbar-track{background:transparent}
+  .kbtn{min-height:48px;min-width:130px;justify-content:center}
+  #kNext{background:var(--blue);border-color:var(--blue);color:white}
+  #kNext u{color:white;border-color:rgba(255,255,255,.4)}
+  .empty h2{font-size:25px;color:var(--fg);font-weight:500}
+  .empty p{margin:12px 0 24px}
+  .save-notice{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:10;
+    width:min(90%,640px);padding:12px 16px;border-radius:10px;background:#443021;color:#ffcf91;font-size:13px;line-height:1.6}
+  .protection-bar{flex-shrink:0;display:flex;align-items:center;justify-content:center;gap:12px;padding:7px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);flex-wrap:wrap}
+  .protection-bar button{color:var(--blue);padding:4px 8px}
+  .protection-dialog{margin:auto;width:min(620px,calc(100% - 28px));max-height:85vh;overflow:auto;padding:24px;background:var(--panel);border:1px solid var(--line);border-radius:16px;color:var(--fg)}
+  .protection-dialog::backdrop{background:rgba(0,0,0,.7)}
+  .protection-dialog h2{font-size:21px;margin-bottom:16px;font-weight:500}
+  .protection-dialog h3{font-size:15px;margin:22px 0 10px}
+  .protection-dialog p{color:var(--muted);font-size:13px;line-height:1.8;margin:8px 0 12px}
+  .protection-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .protection-preview{margin-top:16px;padding:16px;border:1px solid var(--amber);border-radius:10px}
+  #snapshotList{display:flex;flex-direction:column;gap:8px}
+  #snapshotList button{text-align:left;white-space:normal;line-height:1.7}
+  #protectionMessage{color:var(--amber);min-height:22px}
+  .roots-scroll{flex:1;min-height:0;overflow-y:auto;padding:24px clamp(16px,5vw,70px) 36px}
+  .roots-intro{max-width:1180px;margin:0 auto 20px;color:var(--muted);font-size:14px;line-height:1.8}
+  .roots-intro strong{color:var(--fg);font-weight:500}
+  .roots-types{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+  .root-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;max-width:1180px;margin:auto}
+  .root-tracks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:1180px;margin:0 auto 24px}
+  .root-tracks:empty{display:none}
+  .root-group{text-align:left;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--panel);min-width:0}
+  .root-group:hover{border-color:var(--blue);background:var(--panel2)}
+  .root-group .root-label{display:block;font-size:24px;font-weight:500;margin:9px 0;color:var(--fg);overflow-wrap:anywhere}
+  .root-kind{font-size:11px;color:var(--purple)}
+  .root-meaning{display:block;color:var(--muted);font-size:14px;line-height:1.6}
+  .root-meta{display:block;font-size:12px;color:var(--dim);margin-top:14px;line-height:1.8}
+  .root-examples{display:block;color:var(--dim);font-size:12px;margin-top:8px;overflow-wrap:anywhere}
+  .root-detail{max-width:1000px;margin:auto}
+  .root-detail-head{padding:24px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:18px}
+  .root-detail-head h2{font-size:32px;font-weight:400;margin:10px 0;overflow-wrap:anywhere}
+  .root-detail-head p{color:var(--muted);font-size:14px;line-height:1.8}
+  .root-detail-actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  .root-member{display:flex;gap:14px;align-items:center;padding:14px 8px;border-bottom:1px solid var(--line)}
+  .root-member .root-word{min-width:170px;max-width:40%;overflow-wrap:anywhere;font-weight:500}
+  .root-member .root-ipa{display:block;font-size:12px;font-weight:400;color:var(--dim);margin-top:5px;overflow-wrap:anywhere}
+  .root-member .root-def{flex:1;min-width:0;color:var(--muted);font-size:13px;line-height:1.7}
+  .root-member.mastered .root-word{color:var(--dim)}
+  .root-member .root-master{border:1px solid var(--line);border-radius:8px;color:var(--muted);padding:7px 9px;font-size:12px}
+  .root-member .star{width:34px;height:34px;font-size:21px}
+  .morphology-note h3{color:var(--purple)}
+  .morphology-note p{font-size:15px;line-height:1.8;color:var(--muted)}
+  .learning-context{font-size:12px;line-height:1.7;color:var(--dim);margin:-3px 0 14px}
+  .learning-label{font-size:12px;color:var(--muted);margin-bottom:8px}
+  .morphology-note .learning-connection{color:var(--fg);line-height:1.9}
+  .learning-connection strong{font-size:12px;font-weight:500;color:var(--purple);display:block;margin-bottom:4px}
+  .morphology-note .learning-guidance,.morphology-note .learning-evidence{font-size:12px;line-height:1.8}
+  .morph-parts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .morph-part{padding:7px 11px;border:1px solid var(--line);border-radius:8px;font-size:17px;color:var(--fg)}
+  .morph-part small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+  .morphology-note details{margin-top:12px;font-size:12px;color:var(--dim)}
+  .morphology-note summary{cursor:pointer}.morphology-note a{display:inline-block;color:var(--muted);margin:8px 12px 0 0;overflow-wrap:anywhere}
+  #btnRootIndex{margin-top:16px;color:var(--purple)}
+  @media(max-width:640px){
+    .bar{gap:10px;padding:12px}.bar .grow{display:none}.search{width:100%}
+    .bar .tabs{flex:1;flex-wrap:wrap;max-width:100%}.tab{padding:7px 9px}.stat{white-space:normal;line-height:1.7}
+    .listwrap{padding:0 10px 12px}.row{gap:9px;padding:10px 4px;flex-wrap:wrap}
+    .row .w{min-width:0;flex:1;font-size:16px}.row .t{flex-basis:100%;order:4;padding-left:39px;white-space:normal;line-height:1.6}
+    .row .keep{width:34px;height:34px}.foot{padding:12px;gap:8px;flex-wrap:wrap}
+    .foot .hint{width:100%;line-height:1.5}.foot #btnStart{flex:1}.btn{padding:9px 10px}
+    .stop{padding:12px;gap:10px;flex-wrap:wrap}.stop .pbar{min-width:60px}
+    #sindex{font-size:12px}.cardwrap{padding:16px 16px 24px}
+    .word{font-size:clamp(32px,9vw,56px);margin-top:5vh;overflow-wrap:anywhere;word-break:normal}
+    .cue{font-size:12px;letter-spacing:0;line-height:1.8}.sec{padding:16px}.empty{padding:40px 6px}
+    .sbtns{padding:12px 16px calc(12px + env(safe-area-inset-bottom));gap:8px;flex-wrap:nowrap}
+    .kbtn{flex:1;min-width:0;padding:10px 8px}.pager{gap:5px;flex-wrap:wrap}
+    #studyModes{flex-wrap:wrap}.stop .tabs{width:100%}.roots-scroll{padding:16px 12px 24px}
+    .root-grid,.root-tracks{grid-template-columns:1fr}.root-detail-head{padding:18px}
+    .root-member{flex-wrap:wrap;gap:10px}.root-member .root-word{flex:1;max-width:none;min-width:0}
+    .root-member .root-def{flex-basis:100%;order:4}.root-member .root-master{padding:7px}.root-kind{letter-spacing:0}
+  }
+</style>
+<link rel="stylesheet" href="data/appearance.css">
+</head>
+<body>
+<header class="app-header">
+  <button class="app-brand" id="btnHome" data-home-nav aria-label="返回 foucus 背词主页">foucus<small>背词</small></button>
+  <div class="app-header-actions">
+    <button id="btnHeaderLibrary" data-home-nav>词库</button>
+    <button class="theme-button" id="btnTheme" aria-label="切换到深色主题"></button>
+  </div>
+</header>
+
+<div id="home" class="view on">
+  <main class="home-content">
+    <section class="home-cover" aria-labelledby="coverTitle">
+    <div class="home-cover-copy">
+    <p class="home-eyebrow">六级词汇</p>
+    <h1 class="home-title" id="coverTitle">foucus deeply.</h1>
+    <p class="home-lead" id="homeLead">沉浸式背单词，当前仅提供六级词汇。</p>
+    <button class="home-continue" id="btnHomeContinue" data-home-nav><span id="homeContinueLabel">开始背词</span><span aria-hidden="true">→</span></button>
+    <p class="home-last" id="homeLast"></p>
+    <p class="home-cover-hint">空格查看释义 · 左右方向键切词</p>
+    </div>
+    <figure class="home-cover-card" aria-label="背词卡片示例，immerse，使沉浸于">
+      <span class="home-cover-sample" aria-hidden="true">卡片示例</span>
+      <strong lang="en" aria-hidden="true">immerse</strong>
+      <span aria-hidden="true">/ˌɪˈmɜrs/</span>
+      <figcaption aria-hidden="true">v. 使沉浸于</figcaption>
+    </figure>
+    </section>
+    <div class="home-stats" aria-label="完整词库的掌握情况">
+      <div><span class="home-stat-label">完整词库</span><span class="home-stat-value" id="homeTotal">0</span><span class="home-stat-unit">词</span></div>
+      <div><span class="home-stat-label">已掌握</span><span class="home-stat-value" id="homeMastered">0</span><span class="home-stat-unit">词</span></div>
+      <div class="home-stat-current"><span class="home-stat-label">待掌握</span><span class="home-stat-value" id="homeRemaining">0</span><span class="home-stat-unit">词</span></div>
+    </div>
+    <div class="home-progress" id="homeProgress" role="progressbar" aria-label="已掌握单词比例" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="homeProgressFill"></i></div>
+    <div class="home-progress-caption"><span>掌握进度</span><span id="homePercent">0%</span></div>
+    <h2 class="home-section-title">选择学习方式</h2>
+    <div class="home-modes">
+      <button class="home-mode" id="btnHomeNormal" data-home-nav><span class="home-mode-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h6a3 3 0 0 1 3 3v12a4 4 0 0 0-4-2H3V5Zm18 0h-6a3 3 0 0 0-3 3v12a4 4 0 0 1 4-2h5V5Z"/></svg></span><span class="home-mode-body"><span class="home-mode-title">普通背词</span><span class="home-mode-description">完整词库 · <span id="homeNormalCount">0</span> 词</span></span><span class="home-mode-arrow" aria-hidden="true">↗</span></button>
+      <button class="home-mode" id="btnHomeRoots" data-home-nav><span class="home-mode-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v7m0 0H5v10m7-10h7v10M8 3h8M2 20h6m8 0h6"/></svg></span><span class="home-mode-body"><span class="home-mode-title">词根词缀</span><span class="home-mode-description">构词线索 · <span id="homeRootCount">0</span> 词</span></span><span class="home-mode-arrow" aria-hidden="true">↗</span></button>
+      <button class="home-mode" id="btnHomeStars" data-home-nav><span class="home-mode-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4L12 17.6l-5.7 3 1.1-6.4L2.8 9.7l6.4-.9L12 3Z"/></svg></span><span class="home-mode-body"><span class="home-mode-title">生词本</span><span class="home-mode-description">重点复习 · <span id="homeStarCount">0</span> 词</span></span><span class="home-mode-arrow" aria-hidden="true">↗</span></button>
+      <button class="home-mode" id="btnHomeBasic" data-home-nav><span class="home-mode-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 19 6-14 6 14M6 14h8m2-5h5m-2.5 0v10m-2.5 0h5"/></svg></span><span class="home-mode-body"><span class="home-mode-title">直接记忆</span><span class="home-mode-description">其余词汇 · <span id="homeBasicCount">0</span> 词</span></span><span class="home-mode-arrow" aria-hidden="true">↗</span></button>
+    </div>
+    <footer class="home-footer"><button id="btnHomeProtection">进度保护</button></footer>
+  </main>
+</div>
+
+<!-- ================= 选词台 ================= -->
+<div id="setup" class="view">
+  <div class="bar">
+    <div class="brand">词库管理</div>
+    <div class="stat" id="stat"></div>
+    <div class="grow"></div>
+    <input class="search" id="search" placeholder="搜索单词或释义…">
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-f="all">全部</button>
+      <button class="tab" data-f="keep">待掌握</button>
+      <button class="tab" data-f="starred">★ 生词本</button>
+      <button class="tab" data-f="out">已掌握</button>
+      <button class="tab" data-f="seen">本轮已看</button>
+    </div>
+    <button class="btn ghost" id="btnExport">导出保留词表</button>
+  </div>
+  <div class="listwrap" id="listwrap"><div id="list"></div><div class="pager" id="pager"></div></div>
+  <div class="foot">
+    <div class="hint">下一个 = 已看；剔除 = 已掌握、不再背；★ = 重点复习。进度自动保存</div>
+    <button class="btn" id="btnKeepAll">全部恢复</button>
+    <button class="btn" id="btnOutFiltered">剔除当前筛选结果</button>
+    <button class="btn" id="btnStudyStars">★ 背生词本</button>
+    <button class="btn" id="btnRoots">词根词缀</button>
+    <button class="btn primary" id="btnStart">开始背单词 →</button>
+  </div>
+</div>
+
+<!-- ================= 学习卡 ================= -->
+<div id="study" class="view">
+  <div class="stop">
+    <button class="btn ghost" id="btnBack">← 选词台</button>
+    <div class="tabs" id="studyModes">
+      <button class="tab" id="btnModeAll" aria-pressed="true">普通学习</button>
+      <button class="tab" id="btnModeStars" aria-pressed="false">★ 生词本</button>
+      <button class="tab" id="btnModeRoots" aria-pressed="false">词根词缀</button>
+    </div>
+    <div class="pbar"><i id="pbar"></i></div>
+    <div id="sindex">0 / 0</div>
+    <button class="btn ghost restart-round" id="btnRestartRound" title="清零当前模式的本轮进度，保留已掌握词和星标">从头开始</button>
+  </div>
+  <div class="cardwrap">
+    <div class="card" id="card"></div>
+  </div>
+  <div class="sbtns">
+    <button class="kbtn" id="kPrev"><u>←</u> 上一个</button>
+    <button class="kbtn" id="kOut"><u>X</u> 剔除</button>
+    <button class="kbtn" id="kNext"><u>→</u> 下一个</button>
+  </div>
+</div>
+
+<!-- ================= 词根词缀汇总 ================= -->
+<div id="roots" class="view">
+  <div class="bar">
+    <button class="btn ghost" id="btnRootsBack">← 选词台</button>
+    <div class="brand">词根词缀 · <span>汇总</span></div>
+    <div class="grow"></div>
+    <input class="search" id="rootsSearch" placeholder="搜索单词、词根或含义…" aria-label="搜索词根词缀">
+  </div>
+  <div class="roots-scroll" id="rootsScroll">
+    <div id="rootsLibrary">
+      <div class="roots-intro">
+        <p><strong>分开背，方法更清楚。</strong> 可用词根词缀的词单独学习；其余词直接记拼写和释义。两块都跳过已掌握词，自动保存进度。</p>
+        <p class="stat" id="rootsStats"></p>
+        <div class="roots-types" id="rootsTypes">
+          <button class="btn on" data-root-kind="all">全部</button>
+          <button class="btn" data-root-kind="prefix">前缀</button>
+          <button class="btn" data-root-kind="root">词根</button>
+          <button class="btn" data-root-kind="suffix">后缀</button>
+          
+          
+          
+        </div>
+        <button class="btn primary" id="btnRootsAll">开始全词库学习 →</button>
+      </div>
+      <div class="root-tracks" id="rootsTracks"></div>
+      <div class="root-grid" id="rootsGroups"></div>
+    </div>
+    <div class="root-detail" id="rootsDetail" hidden></div>
+  </div>
+</div>
+
+<dialog class="protection-dialog restart-dialog" id="restartDialog" hidden aria-modal="true" aria-labelledby="restartTitle" aria-describedby="restartMessage restartPreserved">
+  <h2 id="restartTitle">从头开始？</h2>
+  <p id="restartMessage"></p>
+  <p id="restartPreserved">已掌握词和星标会保留，其他模式的进度不变。</p>
+  <div class="protection-actions restart-actions">
+    <button class="btn" id="btnCancelRestart">取消</button>
+    <button class="btn primary" id="btnConfirmRestart">确定从头开始</button>
+  </div>
+</dialog>
+<div class="undo-bar" id="undoBar" hidden><span id="undoText"></span><button id="btnUndo">撤销（Z）</button></div>
+<div class="protection-bar" id="protectionBar">
+  <span id="tabStatus">正在读取进度…</span><button id="btnTakeover" hidden>在此页继续</button>
+  <span id="backupStatus">自动备份未设置</span><button id="btnProtection">进度保护</button>
+</div>
+<dialog id="protectionDialog" class="protection-dialog" role="dialog" aria-modal="true" aria-labelledby="protectionTitle" hidden>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 id="protectionTitle">进度保护</h2><button class="btn ghost" id="btnProtectionClose" aria-label="关闭进度保护">关闭</button></div>
+  <p id="localProgressStatus"></p>
+  <h3>自动备份到电脑</h3>
+  <p>选一次文件夹，以后学习时自动更新两份完整备份。已掌握、星标、三个模式的进度和撤销一起保存。清除浏览器数据后，可从这个文件夹恢复。</p>
+  <p id="folderStatus">尚未选择备份文件夹</p>
+  <div class="protection-actions"><button class="btn primary" id="btnBackupFolder">选择备份文件夹</button><button class="btn" id="btnBackupResume" hidden>继续自动备份</button></div>
+  <h3>恢复进度</h3>
+  <p>先预览再恢复。恢复前会保留当前有效进度，可从下面的快照撤回。</p>
+  <div class="protection-actions"><button class="btn" id="btnImportProgress">选择完整备份文件</button><button class="btn ghost" id="btnExportProgress">另存一份完整备份</button></div>
+  <input type="file" id="progressFile" accept=".json,application/json" hidden>
+  <div id="restorePreview" class="protection-preview" hidden><strong id="previewTitle"></strong><p id="previewStats"></p><div class="protection-actions"><button class="btn primary" id="btnRestoreProgress">恢复这份进度</button><button class="btn" id="btnUseCurrent" hidden>使用当前进度继续备份</button><button class="btn ghost" id="btnCancelRestore">取消</button></div></div>
+  <h3>浏览器恢复快照</h3><p>最近三份进度及升级前记录，仅用于撤回操作；清除浏览器数据也会清除这些快照。</p>
+  <div id="snapshotList"></div><p id="protectionMessage" role="status"></p>
+</dialog>
+<div id="saveNotice" class="save-notice" role="status" hidden></div>
+<script src="data/words.js"></script>
+<script src="data/phonetics.js"></script>
+<script src="data/morphology.js"></script>
+<script src="data/morphology-learning.js"></script>
+<script src="data/progress-protection.js"></script>
+<script src="data/protection-ui.js"></script>
+<script>
+(function () {
+  "use strict";
+  var BANK = window.WORDBANK || [];
+  var LS = "cet6-speed-v1", PER_PAGE = 100;
+  var words = new Set(BANK.map(function (r) { return r[0]; }));
+  var state = { excluded: {}, seen: {}, cursor: null, backtracking: false, studyActive: false, order: "file", page: 0, filter: "all", q: "", revealed: false,
+    starred: {}, starProgress: { seen: {}, cursor: null, backtracking: false },
+    rootProgress: { seen: {}, cursor: null, backtracking: false, groupId: null }, rootScreen: "library", rootBrowseGroup: null,
+    mode: "all", lastAction: null };
+  var current = [];
+  var wordFormKey = null, wordExpanded = true;
+  var listEl = document.getElementById("list"), pagerEl = document.getElementById("pager");
+  var studyEl = document.getElementById("study"), cardEl = document.getElementById("card");
+  var notice = document.getElementById("saveNotice");
+  var rootsEl = document.getElementById("roots"), rootGroups = [], rootEntries = Object.create(null), rootGroupMap = Object.create(null);
+  var bankMap = Object.create(null), rootQuery = "", rootKind = "all", rootMemberLimit = 100, rootGroupLimit = 100;
+  var homeEl = document.getElementById("home"), homeVisible = true;
+  var restartDialog = document.getElementById("restartDialog"), restartRequest = null, restartFocus = null;
+  var pendingBackups = [], missingBackups = [];
+  var safety, coordinator, protection, readResult, originalRaw, booted = false, restoring = false;
+  var bankWords = BANK.map(function (r) { return r[0]; });
+  var browserStorage;
+  try { browserStorage = window.localStorage; }
+  catch (_) { browserStorage = {getItem:function(){throw Error("存储被禁用");},setItem:function(){throw Error("存储被禁用");}}; }
+  BANK.forEach(function (r) { bankMap[r[0]] = r; });
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function cleanMap(value) {
+    var result = Object.create(null);
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      Object.keys(value).forEach(function (w) { if (words.has(w) && value[w] === 1) result[w] = 1; });
+    }
+    return result;
+  }
+  function initMorphology() {
+    var data = window.MORPHOLOGY || {}, entries = data.entries || {};
+    var kinds = ["prefix", "root", "suffix", "compound", "family", "whole"];
+    (Array.isArray(data.groups) ? data.groups : []).forEach(function (g) {
+      if (!g || typeof g.id !== "string" || !g.id || rootGroupMap[g.id]) return;
+      var group = { id: g.id, kind: kinds.includes(g.kind) ? g.kind : "family", label: String(g.label || g.id),
+        meaning: String(g.meaning || ""), words: Array.from(new Set((Array.isArray(g.words) ? g.words : []).filter(function (w) { return words.has(w); }))) };
+      if (group.kind === "whole") { group.label = "不能用词根词缀背"; group.meaning = "直接记住拼写和释义"; }
+      rootGroups.push(group); rootGroupMap[group.id] = group;
+    });
+    if (!rootGroupMap.whole) {
+      rootGroupMap.whole = { id: "whole", kind: "whole", label: "不能用词根词缀背", meaning: "直接记住拼写和释义", words: [] };
+      rootGroups.push(rootGroupMap.whole);
+    }
+    BANK.forEach(function (row) {
+      var w = row[0], e = Object.prototype.hasOwnProperty.call(entries, w) ? entries[w] : null;
+      var reviewed = !!(e && e.reviewed === true && Array.isArray(e.sources) && e.sources.some(function (url) { return typeof url === "string" && /^https?:\/\//.test(url); }));
+      var validGroup = e && rootGroupMap[e.primaryGroup] && rootGroupMap[e.primaryGroup].words.includes(w);
+      if (!e || e.kind === "whole" || !reviewed || !validGroup) {
+        rootEntries[w] = { kind: "whole", primaryGroup: "whole", groups: ["whole"], parts: [], note: "", sources: e && e.kind === "whole" && reviewed ? e.sources : [], reviewed: !!(e && e.kind === "whole" && reviewed),
+          reason: e && typeof e.reason === "string" ? e.reason : "暂未提供可靠拆解，继续按整词义学习。" };
+        if (!rootGroupMap.whole.words.includes(w)) rootGroupMap.whole.words.push(w);
+      } else rootEntries[w] = e;
+    });
+    rootGroups.forEach(function (g) {
+      if (g.id !== "whole") g.words = g.words.filter(function (w) { return rootEntries[w].reviewed && rootEntries[w].kind !== "whole" && Array.isArray(rootEntries[w].groups) && rootEntries[w].groups.includes(g.id); });
+    });
+  }
+  function rootCapable(w) {
+    var e = rootEntries[w];
+    return !!(e && e.reviewed && (e.kind === "derivation" || e.kind === "etymology") && Array.isArray(e.groups) &&
+      e.groups.some(function (id) { return rootGroupMap[id] && ["prefix", "root", "suffix", "family"].includes(rootGroupMap[id].kind); }));
+  }
+  function initRootTracks() {
+    rootGroups.forEach(function (g) {
+      if (["prefix", "root", "suffix"].includes(g.kind)) g.words = g.words.filter(rootCapable);
+    });
+    var ordered = [], used = new Set();
+    rootGroups.forEach(function (g) {
+      g.words.forEach(function (w) {
+        if (rootCapable(w) && rootEntries[w].primaryGroup === g.id && !used.has(w)) { used.add(w); ordered.push(w); }
+      });
+    });
+    BANK.forEach(function (r) { if (rootCapable(r[0]) && !used.has(r[0])) { used.add(r[0]); ordered.push(r[0]); } });
+    ["capable", "basic"].forEach(function (track) {
+      rootGroupMap["@roots-" + track] = {id:"@roots-" + track,kind:track === "capable" ? "root" : "whole",
+        label:track === "capable" ? "可用词根词缀背" : "不能用词根词缀背",
+        meaning:track === "capable" ? "有已核查的词根或词缀线索" : "直接记拼写和释义；词族、合成关系可作辅助",
+        words:track === "capable" ? ordered : BANK.filter(function (r) { return !rootCapable(r[0]); }).map(function (r) { return r[0]; })};
+    });
+  }
+  function kindLabel(kind) {
+    return { prefix: "前缀", root: "词根", suffix: "后缀", compound: "合成词", family: "词族", whole: "整词学习" }[kind] || "关联词";
+  }
+  function learningNote(note) {
+    return String(note || "结合准确整词释义理解构词关系。")
+      .replace(/(?:根据|据)?\s*《?(?:美国传统词典|韦氏(?:词典)?|柯林斯(?:词典)?|牛津(?:词典)?|剑桥(?:词典)?)》?(?:第[一二三四五六七八九十\d]+版)?/g, "")
+      .replace(/(?:根据|据)?\s*\b(?:Merriam[- ]Webster|American Heritage(?: Dictionary)?|Collins|Colins|Oxford(?: Dictionary)?|Cambridge(?: Dictionary)?|Etymonline|Wiktionary|Longman)/gi, "")
+      .replace(/(?:根据|据)?\s*\b(?:MW|AHD|OED|OALD|CED|COBUILD)\d?(?=[^A-Z]|$)/g, "")
+      .replace(/^[\s\/&，、：；及与和]+/, "")
+      .replace(/[、及与和]\s*(?=明确|确认|说明|指出|记录|追溯)/g, "")
+      .replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/g, "$1")
+      .replace(/\s{2,}/g, " ").trim();
+  }
+  function morphologyNote(w) {
+    var e = rootEntries[w];
+    if (window.VocabularyLearning) {
+      var explanation = window.VocabularyLearning.explain(w, e, bankMap[w] && bankMap[w][1]);
+      return '<div class="sec morphology-note"><h3>' + esc(explanation.title) + '</h3>' +
+        (explanation.guidance ? '<div class="learning-context">' + esc(explanation.guidance) + '</div>' : '') +
+        (explanation.parts.length ? '<div class="learning-label">' + esc(explanation.partLabel) + '</div><div class="morph-parts">' +
+          explanation.parts.map(function (p) {
+            return '<span class="morph-part">' + esc(p.text) + '<small>' + esc(p.meaning) + '</small></span>';
+          }).join('') + '</div>' : '') +
+        '<p class="learning-connection">' + (explanation.type !== 'whole' ? '<strong>联系词义</strong>' : '') + esc(explanation.connection) + '</p>' +
+        (explanation.partialGuidance ? '<p class="learning-guidance">' + esc(explanation.partialGuidance) + '</p>' : '') +
+        morphologySources(e, explanation.detailedNote) + '</div>';
+    }
+    if (!e || e.kind === "whole" || !e.reviewed) return '<div class="sec morphology-note"><h3>不能用词根词缀背</h3><p>没有可靠的词根词缀拆解。直接记住拼写和释义。</p>' + morphologySources(e) + '</div>';
+    var title = e.kind === "etymology" ? "词源线索" : e.kind === "compound" ? "合成词" : e.kind === "family" ? "词族关联" : "构词";
+    var parts = (Array.isArray(e.parts) ? e.parts : []).filter(function (p) { return p && typeof p.text === "string"; });
+    return '<div class="sec morphology-note"><h3>' + title + '</h3>' +
+      (parts.length ? '<div class="morph-parts">' + parts.map(function (p) {
+        return '<span class="morph-part">' + esc(p.text) + '<small>' + esc(p.meaning || "") + '</small></span>';
+      }).join('') + '</div>' : '') + '<p>' + esc(learningNote(e.note)) + '</p>' +
+      morphologySources(e) + '</div>';
+  }
+  function morphologySources(e, detailedNote) {
+    var seenSources = Object.create(null);
+    var sources = (e && Array.isArray(e.sources) ? e.sources : []).filter(function (url) {
+      if (typeof url !== "string" || !/^https?:\/\//.test(url) || seenSources[url]) return false;
+      seenSources[url] = true; return true;
+    });
+    return sources.length ? '<details><summary>查看来源</summary>' + sources.map(function (url, i) {
+        return '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">资料来源 ' + (i + 1) + '</a>';
+      }).join('') + (typeof detailedNote === 'string' && detailedNote ? '<p class="learning-evidence">详细依据：' + esc(detailedNote) + '</p>' :
+        detailedNote === undefined && e.kind === "whole" && e.reason ? '<p>词典核查备注：' + esc(e.reason) + '</p>' : '') + '</details>' : '';
+  }
+  function showRoots(groupId) {
+    homeVisible = false; homeEl.classList.remove("on");
+    state.mode = "roots"; state.studyActive = true;
+    state.rootBrowseGroup = groupId && rootGroupMap[groupId] ? groupId : null;
+    state.rootScreen = state.rootBrowseGroup ? "group" : "library";
+    rootMemberLimit = 100; rootGroupLimit = 100;
+    document.activeElement.blur();
+    studyEl.classList.remove("on"); document.getElementById("setup").classList.remove("on"); rootsEl.classList.add("on");
+    save(); renderRoots(); document.getElementById("rootsScroll").scrollTop = 0;
+  }
+  function startRoots(groupId) {
+    var p = state.rootProgress, id = groupId && rootGroupMap[groupId] ? groupId : "@roots-capable";
+    if (p.groupId !== id) p.backtracking = false;
+    if (p.groupId !== id && p.cursors && words.has(p.cursors[id])) p.cursor = p.cursors[id];
+    // A cursor can be kept when changing to the full bank, but not if it is outside the chosen group.
+    if (id && !rootGroupMap[id].words.includes(p.cursor)) { p.cursor = null; p.backtracking = false; }
+    p.groupId = id; startStudy("roots");
+  }
+  function renderRoots() {
+    var group = rootGroupMap[state.rootBrowseGroup], library = document.getElementById("rootsLibrary"), detail = document.getElementById("rootsDetail");
+    library.hidden = !!group; detail.hidden = !group;
+    renderUndo();
+    if (group) { renderRootDetail(group); return; }
+    var explained = rootGroupMap["@roots-capable"].words.length;
+    var whole = BANK.filter(function (r) { return rootEntries[r[0]].kind === "whole" && rootEntries[r[0]].reviewed; }).length;
+    document.getElementById("rootsStats").textContent = "完整词库 " + BANK.length + " 词 · 可用词根词缀背 " + explained +
+      " 词 · 不能用词根词缀背 " + (BANK.length - explained) + " 词 · 已掌握 " + Object.keys(state.excluded).length + " 词";
+    var unlearned = rootGroupMap["@roots-capable"].words.filter(function (w) { return !state.excluded[w] && !state.rootProgress.seen[w]; }).length;
+    var button = document.getElementById("btnRootsAll");
+    button.textContent = "继续词根词缀学习 →（未看 " + unlearned + " 词）";
+    button.disabled = !rootGroupMap["@roots-capable"].words.some(function (w) { return !state.excluded[w]; });
+    var q = rootQuery.trim().toLowerCase();
+    var groups = rootGroups.filter(function (g) {
+      return ["prefix", "root", "suffix"].includes(g.kind) && g.words.some(rootCapable) && (rootKind === "all" || rootKind === g.kind) && (!q || (g.label + " " + g.meaning).toLowerCase().includes(q) ||
+        g.words.some(function (w) { return (w + " " + bankMap[w][1]).toLowerCase().includes(q); }));
+    }).map(function (g, i) {
+      return { group: g, order: i, kept: g.words.filter(function (w) { return !state.excluded[w]; }).length };
+    }).sort(function (a, b) {
+      if (a.group.kind === "whole" && b.group.kind !== "whole") return 1;
+      if (b.group.kind === "whole" && a.group.kind !== "whole") return -1;
+      return b.kept - a.kept || a.order - b.order;
+    });
+    var allCard = "";
+    if (rootKind === "all" && !q) {
+      allCard = ["capable", "basic"].map(function (track) {
+        var g = rootGroupMap["@roots-" + track], kept = g.words.filter(function (w) { return !state.excluded[w]; });
+        var unseen = kept.filter(function (w) { return !state.rootProgress.seen[w]; }).length;
+        return '<button class="root-group" data-root-' + (track === "capable" ? "all" : "basic") + '="true"' + (!kept.length ? ' disabled' : '') +
+          '><span class="root-kind">' + (track === "capable" ? '词根词缀学习' : '直接记忆') + '</span><span class="root-label">' + g.label +
+          '</span><span class="root-meaning">' + g.meaning + '</span><span class="root-meta">词库 ' + g.words.length + ' 词 · 待掌握 ' + kept.length +
+          ' · 未看 ' + unseen + '</span><span class="root-examples">' + (unseen ? '继续学习 →' : '查看本轮完成情况 →') + '</span></button>';
+      }).join('');
+    }
+    document.getElementById("rootsTracks").innerHTML = allCard;
+    document.getElementById("rootsGroups").innerHTML = (groups.slice(0, rootGroupLimit).map(function (item) {
+      var g = item.group, stars = g.words.filter(function (w) { return state.starred[w]; }).length;
+      return '<button class="root-group" data-root-group="' + esc(g.id) + '"><span class="root-kind">' + kindLabel(g.kind) + '</span>' +
+        '<span class="root-label">' + esc(g.label) + '</span><span class="root-meaning">' + esc(g.meaning) + '</span>' +
+        '<span class="root-meta">词库 ' + g.words.length + ' 词 · 待掌握 ' + item.kept + (stars ? ' · ★ ' + stars : '') + '</span>' +
+        '<span class="root-examples">' + g.words.slice(0, 4).map(esc).join(' · ') + (g.words.length > 4 ? ' …' : '') + '</span></button>';
+    }).join('') || (allCard ? '' : '<div class="empty">没有找到相关分组，试试搜索单词或中文含义。</div>')) +
+      (groups.length > rootGroupLimit ? '<div class="pager"><button id="btnRootsGroupsMore">显示更多（还有 ' +
+      (groups.length - rootGroupLimit) + ' 组）</button></div>' : '');
+  }
+  function renderRootDetail(group) {
+    var kept = group.words.filter(function (w) { return !state.excluded[w]; });
+    var unseen = kept.filter(function (w) { return !state.rootProgress.seen[w]; });
+    var q = rootQuery.trim().toLowerCase();
+    var memberWords = group.words;
+    if (q && !(group.label + " " + group.meaning).toLowerCase().includes(q))
+      memberWords = memberWords.filter(function (w) { return (w + " " + bankMap[w][1]).toLowerCase().includes(q); });
+    document.getElementById("rootsDetail").innerHTML = '<div class="root-detail-head"><button class="btn ghost" id="btnRootsOverview">← 全部分组</button>' +
+      '<h2>' + esc(group.label) + '</h2><p>' + kindLabel(group.kind) + ' · ' + esc(group.meaning) + '</p>' +
+      '<p>词库 ' + group.words.length + ' 词 · 待掌握 ' + kept.length + ' · 本模式未看 ' + unseen.length + '</p>' +
+      '<div class="root-detail-actions"><button class="btn primary" id="btnRootsGroup"' + (!kept.length ? ' disabled' : '') + '>' +
+      (unseen.length ? '学习这一组 →' : kept.length ? '查看本组完成情况 →' : '这一组已全部掌握') + '</button></div></div>' +
+      memberWords.slice(0, rootMemberLimit).map(function (w) {
+        var out = !!state.excluded[w];
+        var pronunciation = (window.PHONETICS || {})[w];
+        var ipa = typeof pronunciation === "string" ? pronunciation : pronunciation ? "美式 " + pronunciation.us : "";
+        return '<div class="root-member' + (out ? ' mastered' : '') + '"><div class="root-word">' + esc(w) +
+          '<span class="root-ipa">' + esc(ipa) + '</span></div><div class="root-def">' + esc(bankMap[w][1]) + '</div>' +
+          (!out ? '<button class="star' + (state.starred[w] ? ' on' : '') + '" data-root-star="' + esc(w) + '" aria-pressed="' + !!state.starred[w] +
+            '" aria-label="' + (state.starred[w] ? '移出生词本 ' : '加入生词本 ') + esc(w) + '">' + (state.starred[w] ? '★' : '☆') + '</button>' : '') +
+          '<button class="root-master" data-root-master="' + esc(w) + '" aria-label="' + (out ? '恢复 ' : '剔除 ') + esc(w) + '">' +
+          (out ? '已掌握 · 恢复' : '剔除') + '</button></div>';
+      }).join('') + (memberWords.length > rootMemberLimit ? '<div class="pager"><button id="btnRootsMore">显示更多（还有 ' +
+      (memberWords.length - rootMemberLimit) + ' 词）</button></div>' : '');
+    document.getElementById("btnRootsOverview").addEventListener("click", function () { showRoots(); });
+    document.getElementById("btnRootsGroup").addEventListener("click", function () { startRoots(group.id); });
+    var more = document.getElementById("btnRootsMore");
+    if (more) more.addEventListener("click", function () { rootMemberLimit += 100; renderRootDetail(group); });
+  }
+  document.getElementById("rootsGroups").addEventListener("click", function (e) {
+    if (e.target.closest("#btnRootsGroupsMore")) { rootGroupLimit += 100; renderRoots(); return; }
+    var basic = e.target.closest("[data-root-basic]"); if (basic && !basic.disabled) { startRoots("@roots-basic"); return; }
+    var all = e.target.closest("[data-root-all]"); if (all && !all.disabled) { startRoots(null); return; }
+    var button = e.target.closest("[data-root-group]"); if (button) showRoots(button.getAttribute("data-root-group"));
+  });
+  document.getElementById("rootsTracks").addEventListener("click", function (e) {
+    var button = e.target.closest("[data-root-all], [data-root-basic]");
+    if (button && !button.disabled) startRoots(button.hasAttribute("data-root-basic") ? "@roots-basic" : "@roots-capable");
+  });
+  document.getElementById("rootsDetail").addEventListener("click", function (e) {
+    var star = e.target.closest("[data-root-star]");
+    if (star) { toggleStar(star.getAttribute("data-root-star")); return; }
+    var master = e.target.closest("[data-root-master]"); if (!master) return;
+    var w = master.getAttribute("data-root-master");
+    rememberAction(state.excluded[w] ? "restore" : "exclude", [w]); setMastered(w, !state.excluded[w]);
+    selectCurrent(); save(); renderRoots();
+  });
+  document.getElementById("rootsSearch").addEventListener("input", function (e) {
+    rootQuery = e.target.value; rootMemberLimit = 100; rootGroupLimit = 100; renderRoots();
+  });
+  document.getElementById("rootsTypes").addEventListener("click", function (e) {
+    var button = e.target.closest("[data-root-kind]"); if (!button) return;
+    rootKind = button.getAttribute("data-root-kind"); rootGroupLimit = 100;
+    document.querySelectorAll("#rootsTypes button").forEach(function (b) { b.classList.toggle("on", b === button); }); renderRoots();
+  });
+  document.getElementById("btnRootsAll").addEventListener("click", function () { startRoots(null); });
+  document.getElementById("btnRootsBack").addEventListener("click", backToSetup);
+  function progressData() {
+    var rp = state.rootProgress;
+    if (!rp.cursors) rp.cursors = {};
+    if (rp.groupId && /^@roots-/.test(rp.groupId)) rp.cursors[rp.groupId] = rp.cursor;
+    return { version: 4, excluded: state.excluded, seen: state.seen,
+      cursor: state.cursor, backtracking: state.backtracking, studyActive: state.studyActive, order: state.order,
+      starred: state.starred, starProgress: state.starProgress, rootProgress: state.rootProgress,
+      rootScreen: state.rootScreen, rootBrowseGroup: state.rootBrowseGroup, mode: state.mode, lastAction: state.lastAction,
+      backupMissing: missingBackups };
+  }
+  function save() {
+    try {
+      if (coordinator && !coordinator.writable) return false;
+      pendingBackups = pendingBackups.filter(function (snapshot) {
+        try {
+          localStorage.setItem(snapshot.key, snapshot.raw);
+          missingBackups = missingBackups.filter(function (key) { return key !== snapshot.key; });
+          return false;
+        } catch (e) { return true; }
+      });
+      var saved = safety.save(progressData());
+      if (!saved) return false;
+      notice.hidden = !missingBackups.length && !safety.error;
+      if (missingBackups.length) notice.textContent = "学习进度已保存，但升级前的自动快照未保存，请检查浏览器存储空间。";
+      return true;
+    } catch (e) {
+      notice.textContent = "浏览器未能保存进度。当前仍可学习，但关闭后可能无法续背，请检查浏览器存储设置。";
+      notice.hidden = false;
+      return false;
+    }
+  }
+  function retainSnapshot(suffix, raw) {
+    var snapshot = { key: LS + suffix, raw: raw };
+    try {
+      if (!localStorage.getItem(snapshot.key)) localStorage.setItem(snapshot.key, raw);
+    } catch (e) {
+      pendingBackups.push(snapshot);
+      if (!missingBackups.includes(snapshot.key)) missingBackups.push(snapshot.key);
+    }
+  }
+  function load() {
+    try {
+      readResult = safety.read();
+      try { originalRaw = browserStorage.getItem(LS); } catch (_) { originalRaw = null; }
+      var d = readResult.data, raw = originalRaw;
+      // Every reload starts from a clean in-memory state, including undo and all modes.
+      state.excluded = {}; state.seen = {}; state.cursor = null; state.backtracking = false; state.studyActive = false;
+      state.starred = {}; state.starProgress = {seen:{},cursor:null,backtracking:false};
+      state.rootProgress = {seen:{},cursor:null,backtracking:false,groupId:null}; state.lastAction = null;
+      state.mode = "all"; state.rootScreen = "library"; state.rootBrowseGroup = null;
+      if (!d) return;
+      missingBackups = (Array.isArray(d.backupMissing) ? d.backupMissing : []).filter(function (key) {
+        return (key === LS + "-before-notebook" || key === LS + "-before-morphology") && !localStorage.getItem(key);
+      });
+      if (missingBackups.length) {
+        notice.textContent = "学习进度已保存，但升级前的自动快照未保存，请检查浏览器存储空间。";
+        notice.hidden = false;
+      }
+      // Keep the original browser record before the first notebook migration.
+      if ((!coordinator || coordinator.writable) && !readResult.recovered) {
+        if (d.version !== 3 && d.version !== 4) retainSnapshot("-before-notebook", raw);
+        if (d.version !== 4) retainSnapshot("-before-morphology", raw);
+      }
+      state.excluded = cleanMap(d.excluded);
+      state.seen = cleanMap(d.seen);
+      state.cursor = typeof d.cursor === "string" && words.has(d.cursor) ? d.cursor : null;
+      state.backtracking = d.backtracking === true;
+      state.starred = cleanMap(d.starred);
+      Object.keys(state.excluded).forEach(function (w) { delete state.starred[w]; });
+      var sp = d.starProgress && typeof d.starProgress === "object" ? d.starProgress : {};
+      state.starProgress = { seen: cleanMap(sp.seen),
+        cursor: words.has(sp.cursor) ? sp.cursor : null, backtracking: sp.backtracking === true };
+      var rp = d.rootProgress && typeof d.rootProgress === "object" ? d.rootProgress : {};
+      state.rootProgress = { seen: cleanMap(rp.seen), cursor: words.has(rp.cursor) ? rp.cursor : null,
+        backtracking: rp.backtracking === true, groupId: rootGroupMap[rp.groupId] ? rp.groupId : null };
+      if (state.rootProgress.groupId && !/^@roots-/.test(state.rootProgress.groupId) &&
+          !["prefix", "root", "suffix"].includes(rootGroupMap[state.rootProgress.groupId].kind)) state.rootProgress.groupId = "@roots-basic";
+      state.rootProgress.cursors = {};
+      ["@roots-capable", "@roots-basic"].forEach(function (id) {
+        if (rp.cursors && (rp.cursors[id] === null || rootGroupMap[id].words.includes(rp.cursors[id]))) state.rootProgress.cursors[id] = rp.cursors[id];
+      });
+      if (!state.rootProgress.groupId) state.rootProgress.groupId = state.rootProgress.cursor && !rootCapable(state.rootProgress.cursor) ? "@roots-basic" : "@roots-capable";
+      state.rootScreen = d.rootScreen === "group" || d.rootScreen === "study" ? d.rootScreen : "library";
+      state.rootBrowseGroup = rootGroupMap[d.rootBrowseGroup] ? d.rootBrowseGroup : null;
+      if (state.rootBrowseGroup && !/^@roots-/.test(state.rootBrowseGroup) &&
+          !["prefix", "root", "suffix"].includes(rootGroupMap[state.rootBrowseGroup].kind)) state.rootBrowseGroup = "@roots-basic";
+      state.mode = d.mode === "roots" || d.mode === "starred" ? d.mode : "all";
+      var action = d.lastAction;
+      if (action && (action.type === "exclude" || action.type === "restore") && Array.isArray(action.entries)) {
+        var entries = action.entries.filter(function (e) { return e && words.has(e.word); }).map(function (e) {
+          return { word: e.word, excluded: e.excluded === 1 ? 1 : 0, starred: e.starred === 1 ? 1 : 0,
+            seen: e.seen === 1 ? 1 : 0, starSeen: e.starSeen === 1 ? 1 : 0, rootSeen: e.rootSeen === 1 ? 1 : 0 };
+        });
+        if (entries.length) state.lastAction = { type: action.type, entries: entries,
+          mode: action.mode === "roots" || action.mode === "starred" ? action.mode : "all",
+          cursor: words.has(action.cursor) ? action.cursor : null, backtracking: action.backtracking === true,
+          groupId: rootGroupMap[action.groupId] ? action.groupId : action.mode === "roots" ?
+            (action.cursor && !rootCapable(action.cursor) ? "@roots-basic" : "@roots-capable") : null };
+      }
+      state.order = "file";
+      state.studyActive = typeof d.studyActive === "boolean" ? d.studyActive :
+        !!state.cursor || Object.keys(state.seen).length > 0;
+    } catch (e) {
+      notice.textContent = "未能读取已有进度，已有记录不会被覆盖。请打开进度保护检查。";
+      notice.hidden = false;
+    }
+  }
+  function activeProgress() { return state.mode === "roots" ? state.rootProgress : state.mode === "starred" ? state.starProgress : state; }
+  function pool(mode) {
+    mode = mode || state.mode;
+    if (mode === "roots") {
+      var groupId = state.rootProgress.groupId || "@roots-capable";
+      var order = [], used = new Set();
+      (groupId ? [rootGroupMap[groupId]] : rootGroups).forEach(function (g) {
+        if (!g) return;
+        g.words.forEach(function (w) {
+          if (["prefix", "root", "suffix"].includes(g.kind) && !rootCapable(w)) return;
+          if (!used.has(w) && !state.excluded[w] && (groupId || rootEntries[w].primaryGroup === g.id)) { used.add(w); order.push(bankMap[w]); }
+        });
+      });
+      if (!groupId) BANK.forEach(function (r) { if (!used.has(r[0]) && !state.excluded[r[0]]) { used.add(r[0]); order.push(r); } });
+      return order;
+    }
+    var rows = BANK.filter(function (r) { return !state.excluded[r[0]] && (mode !== "starred" || state.starred[r[0]]); });
+    return rows;
+  }
+  function remaining() { var p = activeProgress(); return current.filter(function (r) { return !p.seen[r[0]]; }); }
+  function selectCurrent() {
+    var p = activeProgress();
+    current = pool();
+    var row = current.find(function (r) { return r[0] === p.cursor; });
+    if (!row) { row = remaining()[0]; p.backtracking = false; }
+    p.cursor = row ? row[0] : null;
+   
+  }
+  function filtered() {
+    var q = state.q.trim().toLowerCase();
+    return BANK.filter(function (r) {
+      if (state.filter === "keep" && state.excluded[r[0]]) return false;
+      if (state.filter === "out" && !state.excluded[r[0]]) return false;
+      if (state.filter === "seen" && !state.seen[r[0]]) return false;
+      if (state.filter === "starred" && (state.excluded[r[0]] || !state.starred[r[0]])) return false;
+      return !q || r[0].toLowerCase().includes(q) || r[1].toLowerCase().includes(q);
+    });
+  }
+  function renderStats() {
+    var kept = pool("all"), done = kept.filter(function (r) { return state.seen[r[0]]; }).length;
+    var left = kept.length - done;
+    document.getElementById("stat").innerHTML = "共 <b>" + BANK.length + "</b> 词 · 已掌握 <b>" +
+      (BANK.length - kept.length) + "</b> · 待掌握 <b>" + kept.length + "</b> · 本轮已看 <b>" + done + "</b> · 本轮未看 <b>" + left + "</b>";
+    var stars = pool("starred").length, sb = document.getElementById("btnStudyStars");
+    sb.textContent = "★ 背生词本（" + stars + " 词）"; sb.disabled = !stars;
+    var btn = document.getElementById("btnStart");
+    btn.textContent = !kept.length ? "暂无可背单词" : !left ? "查看本轮完成情况 →" :
+      (state.cursor || done ? "继续背单词 →" : "开始背单词 →") + "（剩余 " + left + " 词）";
+    btn.disabled = !kept.length;
+    renderUndo();
+  }
+  function render() {
+    var f = filtered(), maxPage = Math.max(0, Math.ceil(f.length / PER_PAGE) - 1);
+    state.page = Math.max(0, Math.min(state.page, maxPage));
+    listEl.innerHTML = f.slice(state.page * PER_PAGE, (state.page + 1) * PER_PAGE).map(function (r) {
+      var w = r[0], out = !!state.excluded[w];
+      return '<div class="row' + (out ? ' out' : '') + '" data-w="' + esc(w) + '">' +
+        '<button class="keep" title="' + (out ? '恢复' : '剔除') + '" aria-label="' +
+        (out ? '恢复 ' : '剔除 ') + esc(w) + '">' + (out ? '↩' : '×') + '</button>' +
+        '<span class="w">' + esc(w) + '</span><span class="t">' + esc(r[1]) + '</span>' +
+        (!out ? '<button class="star' + (state.starred[w] ? ' on' : '') + '" aria-pressed="' + !!state.starred[w] +
+          '" aria-label="' + (state.starred[w] ? '移出生词本 ' : '加入生词本 ') + esc(w) + '">' + (state.starred[w] ? '★' : '☆') + '</button>' : '') +
+        '<span class="tag mk">' + (out ? '已掌握' : state.seen[w] ? '本轮已看 · 待掌握' : '待掌握') + '</span></div>';
+    }).join('') || '<div class="empty">' + (BANK.length ? '没有符合条件的单词' :
+      '没读到词库，请确认 data/words.js 位于网页旁的 data 文件夹中。') + '</div>';
+    pagerEl.innerHTML = f.length > PER_PAGE ?
+      '<button data-p="0"' + (!state.page ? ' disabled' : '') + '>« 首页</button>' +
+      '<button data-p="' + (state.page - 1) + '"' + (!state.page ? ' disabled' : '') + '>‹ 上页</button>' +
+      '<span>第 ' + (state.page + 1) + ' / ' + (maxPage + 1) + ' 页，共 ' + f.length + ' 词</span>' +
+      '<button data-p="' + (state.page + 1) + '"' + (state.page >= maxPage ? ' disabled' : '') + '>下页 ›</button>' +
+      '<button data-p="' + maxPage + '"' + (state.page >= maxPage ? ' disabled' : '') + '>末页 »</button>' :
+      (f.length ? '<span>共 ' + f.length + ' 词</span>' : '');
+    renderStats();
+    renderHome();
+  }
+  listEl.addEventListener("click", function (e) {
+    var star = e.target.closest(".star");
+    if (star) { toggleStar(star.closest(".row").getAttribute("data-w")); return; }
+    var button = e.target.closest(".keep");
+    if (!button) return;
+    var w = button.closest(".row").getAttribute("data-w");
+    rememberAction(state.excluded[w] ? "restore" : "exclude", [w]);
+    setMastered(w, !state.excluded[w]);
+    selectCurrent(); save(); render();
+  });
+  pagerEl.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b || b.disabled) return;
+    state.page = Number(b.getAttribute("data-p")); render();
+    document.getElementById("listwrap").scrollTop = 0;
+  });
+  document.getElementById("tabs").addEventListener("click", function (e) {
+    var b = e.target.closest(".tab"); if (!b) return;
+    document.querySelectorAll("#tabs .tab").forEach(function (x) { x.classList.toggle("on", x === b); });
+    state.filter = b.getAttribute("data-f"); state.page = 0; render();
+    document.getElementById("listwrap").scrollTop = 0;
+  });
+  document.getElementById("search").addEventListener("input", function (e) {
+    state.q = e.target.value; state.page = 0; render();
+    document.getElementById("listwrap").scrollTop = 0;
+  });
+  document.getElementById("btnKeepAll").addEventListener("click", function () {
+    var list = Object.keys(state.excluded);
+    if (!list.length || !confirm("将 " + list.length + " 个已掌握的词全部恢复到待掌握列表？它们会重新参与学习。")) return;
+    rememberAction("restore", list);
+    list.forEach(function (w) { setMastered(w, false); }); selectCurrent(); save(); render();
+  });
+  document.getElementById("btnOutFiltered").addEventListener("click", function () {
+    var f = filtered().filter(function (r) { return !state.excluded[r[0]]; });
+    if (!f.length || !confirm("把当前筛选出的 " + f.length + " 个词全部剔除？")) return;
+    rememberAction("exclude", f.map(function (r) { return r[0]; }));
+    f.forEach(function (r) { setMastered(r[0], true); }); selectCurrent(); save(); render();
+  });
+  document.getElementById("btnExport").addEventListener("click", function () {
+    var lines = BANK.filter(function (r) { return !state.excluded[r[0]]; }).map(function (r) { return r.join("\t"); });
+    var blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    download(blob, "保留词表-" + lines.length + "词.txt");
+  });
+  function download(blob, filename) {
+    var url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = filename; document.body.appendChild(a);
+    try { a.click(); } finally {
+      a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    }
+  }
+  function rememberAction(type, list) {
+    var p = activeProgress();
+    state.lastAction = { type: type, mode: state.mode, cursor: p.cursor, backtracking: p.backtracking, groupId: state.rootProgress.groupId,
+      entries: list.map(function (w) {
+        return { word: w, excluded: state.excluded[w] ? 1 : 0, starred: state.starred[w] ? 1 : 0,
+          seen: state.seen[w] ? 1 : 0, starSeen: state.starProgress.seen[w] ? 1 : 0, rootSeen: state.rootProgress.seen[w] ? 1 : 0 };
+      }) };
+  }
+  function setMastered(w, mastered) {
+    if (mastered) { state.excluded[w] = 1; delete state.starred[w]; }
+    else {
+      delete state.excluded[w]; delete state.seen[w]; delete state.starProgress.seen[w]; delete state.rootProgress.seen[w];
+    }
+  }
+  function renderUndo() {
+    var action = state.lastAction;
+    document.getElementById("undoBar").hidden = !action;
+    if (action) document.getElementById("undoText").textContent =
+      (action.type === "exclude" ? "已剔除" : "已恢复") + " " + action.entries.length + " 个词";
+  }
+  function undo() {
+    var action = state.lastAction; if (!action) return;
+    var inRoots = rootsEl.classList.contains("on"), inStudy = studyEl.classList.contains("on");
+    action.entries.forEach(function (e) {
+      [[state.excluded, e.excluded], [state.starred, e.starred], [state.seen, e.seen], [state.starProgress.seen, e.starSeen], [state.rootProgress.seen, e.rootSeen]].forEach(function (pair) {
+        if (pair[1]) pair[0][e.word] = 1; else delete pair[0][e.word];
+      });
+    });
+    var p = action.mode === "roots" ? state.rootProgress : action.mode === "starred" ? state.starProgress : state;
+    p.cursor = action.cursor; p.backtracking = action.backtracking;
+    if (action.mode === "roots") state.rootProgress.groupId = action.groupId || null;
+    state.mode = inRoots ? "roots" : action.mode;
+    if (inStudy && state.mode === "roots") state.rootScreen = "study";
+    state.lastAction = null; selectCurrent(); save();
+    if (studyEl.classList.contains("on")) renderCard(); else if (rootsEl.classList.contains("on")) renderRoots(); else render();
+  }
+  function toggleStar(w) {
+    if (!w || state.excluded[w]) return;
+    if (state.starred[w]) delete state.starred[w]; else state.starred[w] = 1;
+    delete state.starProgress.seen[w];
+    if (state.mode === "starred") selectCurrent();
+    save();
+    if (studyEl.classList.contains("on")) renderCard(); else if (rootsEl.classList.contains("on")) renderRoots(); else render();
+  }
+  function startStudy(mode) {
+    if (mode === "all" || mode === "starred" || mode === "roots") state.mode = mode;
+    if (!BANK.length) return;
+    homeVisible = false; homeEl.classList.remove("on");
+    wordFormKey = null;
+    selectCurrent(); state.studyActive = true; if (state.mode === "roots") state.rootScreen = "study"; save();
+    document.activeElement.blur();
+    document.getElementById("setup").classList.remove("on"); rootsEl.classList.remove("on"); studyEl.classList.add("on"); renderCard();
+  }
+  function wordParts(w) {
+    var e = rootEntries[w];
+    if (state.mode !== "roots" || !e || !e.reviewed || e.kind === "whole" || !Array.isArray(e.parts) || e.parts.length < 2) return null;
+    if (!e.parts.every(function(p){return p && typeof p.text === "string" && p.text.length > 0;})) return null;
+    var parts = e.parts.map(function(p){return p.text;});
+    return parts.join("") === w ? parts : null;
+  }
+  function wordRoots(w) {
+    var e = rootEntries[w];
+    if (state.mode !== "roots" || !e || !e.reviewed || e.kind !== "etymology" || !Array.isArray(e.parts) || !e.parts.length) return null;
+    var segments = [], at = 0;
+    for (var i = 0; i < e.parts.length; i++) {
+      var part = e.parts[i];
+      if (!part || typeof part.text !== "string" || !part.text) return null;
+      var start = w.indexOf(part.text, at);
+      if (start < 0) return null;
+      if (start > at) segments.push({text:w.slice(at, start), root:false});
+      segments.push({text:part.text, root:true}); at = start + part.text.length;
+    }
+    if (at < w.length) segments.push({text:w.slice(at), root:false});
+    return segments;
+  }
+  function wordTitle(w) {
+    var key = state.mode + "/" + w;
+    if (key !== wordFormKey) { wordFormKey = key; wordExpanded = true; }
+    return (wordParts(w) || wordRoots(w)) ? '<button type="button" class="word word-toggle" id="btnWordForm" data-word="' + esc(w) + '"></button>' :
+      '<div class="word" data-word="' + esc(w) + '">' + esc(w) + '</div>';
+  }
+  function renderWordForm() {
+    var button = document.getElementById("btnWordForm"); if (!button) return;
+    var w = button.getAttribute("data-word"), parts = wordParts(w), roots = wordRoots(w);
+    button.innerHTML = !wordExpanded ? esc(w) : parts ?
+      parts.map(function(part){return '<span class="word-part">' + esc(part) + '</span>';}).join('<span class="word-plus" aria-hidden="true"> + </span>') :
+      roots.map(function(part){return part.root ? '<span class="word-root">' + esc(part.text) + '</span>' : esc(part.text);}).join("");
+    button.setAttribute("aria-pressed", String(wordExpanded));
+    var description = parts ? parts.join(" + ") : "已核实词根：" + roots.filter(function(p){return p.root;}).map(function(p){return p.text;}).join("、");
+    button.setAttribute("aria-label", w + "，" + (wordExpanded ? description + "，点击显示原词" : "点击显示构词提示"));
+    button.title = (wordExpanded ? "点击显示原词" : "点击显示构词提示") + "（A）";
+  }
+  function toggleWordForm() { wordExpanded = !wordExpanded; renderWordForm(); }
+  function pronunciationMarkup(word) {
+    var pronunciation = (window.PHONETICS || {})[word];
+    if (typeof pronunciation === "string") {
+      return '<div class="phonetic-row"><span class="accent" lang="zh-CN">美式</span><span>' + esc(pronunciation) + '</span></div>';
+    }
+    if (!pronunciation) {
+      return '<div class="phonetic-row"><span class="accent" lang="zh-CN">音标</span><span>暂缺</span></div>';
+    }
+    return '<div class="phonetic-row"><span class="accent" lang="zh-CN">美式</span><span>' + esc(pronunciation.us) + '</span></div>';
+  }
+  function renderCard() {
+    var p = activeProgress();
+    var row = current.find(function (r) { return r[0] === p.cursor; });
+    var left = remaining().length, done = current.length - left;
+    document.getElementById("btnRestartRound").disabled = !current.length;
+    document.getElementById("sindex").textContent = "本轮已看 " + done + " / " + current.length + " · 未看 " + left +
+      " · 已掌握 " + Object.keys(state.excluded).length;
+    ["all", "starred", "roots"].forEach(function (mode) {
+      var button = document.getElementById(mode === "all" ? "btnModeAll" : mode === "roots" ? "btnModeRoots" : "btnModeStars");
+      button.classList.toggle("on", state.mode === mode); button.setAttribute("aria-pressed", String(state.mode === mode));
+    });
+    document.getElementById("btnBack").textContent = state.mode === "roots" ? "← 词根汇总" : "← 选词台";
+    if (state.mode === "roots" && p.groupId && rootGroupMap[p.groupId])
+      document.getElementById("sindex").textContent = rootGroupMap[p.groupId].label + " · " + document.getElementById("sindex").textContent;
+    renderUndo();
+    document.getElementById("pbar").style.width = (current.length ? done / current.length * 100 : 0) + "%";
+    document.getElementById("kOut").disabled = !row;
+    document.getElementById("kNext").disabled = !row;
+    document.getElementById("kPrev").disabled = !current.length ||
+      (row && current.findIndex(function (r) { return r[0] === p.cursor; }) === 0);
+    if (!row) {
+      wordFormKey = null;
+      cardEl.innerHTML = '<div class="empty"><h2>' + (current.length ? '本轮已完成' : state.mode === 'starred' ? '生词本还是空的' : '暂无可背单词') +
+        '</h2><p>' + (current.length ? '保留的 ' + current.length + ' 个词已过完一遍。进度已记录，下次不会自动重来。' :
+        state.mode === 'starred' ? '在普通学习中点 ☆ 或按 S，把特别不熟的词加入生词本。' :
+        '单词都已掌握，回选词台恢复一些即可继续。') + '</p>' +
+        (current.length ? '<button class="btn primary" id="btnRestart">开始新一轮</button>' : '') + '</div>';
+      var restart = document.getElementById("btnRestart");
+      if (restart) restart.addEventListener("click", function () { restartCurrentRound(false); });
+    } else {
+      cardEl.innerHTML = '<div class="wordline">' + wordTitle(row[0]) +
+        '<button class="star' + (state.starred[row[0]] ? ' on' : '') + '" id="btnStar" aria-pressed="' + !!state.starred[row[0]] +
+        '" aria-label="' + (state.starred[row[0]] ? '移出生词本' : '加入生词本') + '" title="' +
+        (state.starred[row[0]] ? '移出生词本' : '加入生词本') + '（S）">' + (state.starred[row[0]] ? '★' : '☆') + '</button></div>' +
+        '<div class="phonetic" lang="en" aria-label="美式音标">' + pronunciationMarkup(row[0]) + '</div>' +
+        '<button class="btn reveal-button" id="btnReveal" aria-controls="reveal" aria-expanded="false">查看释义</button>' +
+        '<div class="cue" id="cue">空格切换释义（切词保持） · ← 上一个 · → 下一个 · X 剔除（已掌握） · S 星标' +
+        (wordParts(row[0]) ? ' · A 拆分／合拢' : wordRoots(row[0]) ? ' · A 词根／原词' : '') + '</div>' +
+        '<div class="reveal" id="reveal" aria-hidden="true"><div class="sec def"><h3><i></i>释义</h3><div class="txt">' +
+        esc(row[1]) + '</div></div></div>' + (state.mode === "roots" ? morphologyNote(row[0]) : '') +
+        (state.mode === "roots" ? '<button class="btn ghost" id="btnRootIndex">查看同组词 →</button>' : '');
+      document.getElementById("btnReveal").addEventListener("click", toggle);
+      var wordButton = document.getElementById("btnWordForm");
+      if (wordButton) {
+        renderWordForm();
+        wordButton.addEventListener("click", toggleWordForm);
+        wordButton.addEventListener("keydown", function(e){
+          if (e.key === " " || e.key === "Spacebar") {
+            e.preventDefault(); e.stopPropagation(); if (!e.repeat) toggleWordForm();
+          }
+        });
+      }
+      document.getElementById("btnStar").addEventListener("click", function () { toggleStar(row[0]); });
+      if (state.mode === "roots") document.getElementById("btnRootIndex").addEventListener("click", function () {
+        state.rootBrowseGroup = p.groupId || rootEntries[row[0]].primaryGroup; showRoots(state.rootBrowseGroup);
+      });
+      renderReveal();
+    }
+    document.querySelector(".cardwrap").scrollTop = 0;
+  }
+  function renderReveal() {
+    var reveal = document.getElementById("reveal"); if (!reveal) return;
+    reveal.classList.toggle("on", state.revealed);
+    reveal.setAttribute("aria-hidden", String(!state.revealed));
+    var b = document.getElementById("btnReveal");
+    b.setAttribute("aria-expanded", String(state.revealed));
+    b.textContent = state.revealed ? "收起释义" : "查看释义";
+  }
+  function toggle() { state.revealed = !state.revealed; renderReveal(); }
+  function previous() {
+    var p = activeProgress();
+    var at = p.cursor ? current.findIndex(function (r) { return r[0] === p.cursor; }) : current.length;
+    if (at <= 0) return;
+    p.cursor = current[at - 1][0];
+    p.backtracking = true;
+    save(); renderCard();
+  }
+  function advance(exclude) {
+    var p = activeProgress();
+    if (!p.cursor) return;
+    var at = current.findIndex(function (r) { return r[0] === p.cursor; });
+    var reviewing = p.backtracking || !!p.seen[p.cursor];
+    if (exclude) { rememberAction("exclude", [p.cursor]); setMastered(p.cursor, true); } else p.seen[p.cursor] = 1;
+    // During backtracking, move through adjacent words so right reverses left.
+    var next = reviewing ? current.slice(at + 1).find(function (r) { return !state.excluded[r[0]]; }) : null;
+    // At the end of backtracking, resume any unseen words left by an order change.
+    if (!next) next = current.slice(at + 1).concat(current.slice(0, at)).find(function (r) {
+      return !state.excluded[r[0]] && !p.seen[r[0]];
+    });
+    p.cursor = next ? next[0] : null;
+    if (!next || !p.seen[next[0]]) p.backtracking = false;
+    current = pool(); save(); renderCard();
+  }
+  function restartCurrentRound(ask) {
+    if (coordinator && !coordinator.writable) return;
+    var rows = pool(), p = activeProgress();
+    if (!rows.length) return;
+    var label = state.mode === "roots" ? (rootGroupMap[p.groupId] || {}).label || "当前词根词组" :
+      state.mode === "starred" ? "生词本" : "普通学习";
+    if (ask) {
+      if (!restartDialog.hidden) return;
+      restartRequest = {mode:state.mode,groupId:p.groupId || null}; restartFocus = document.activeElement;
+      var seenCount = rows.filter(function (r) { return p.seen[r[0]]; }).length;
+      document.getElementById("restartMessage").textContent = "将“" + label + "”的本轮已看 " + seenCount + " 词清零，从第一个待掌握单词重新开始。";
+      document.getElementById("btnConfirmRestart").disabled = false;
+      restartDialog.hidden = false;
+      try { if (typeof restartDialog.showModal === "function") restartDialog.showModal(); else restartDialog.setAttribute("open", ""); }
+      catch (_) { restartDialog.setAttribute("open", ""); }
+      document.getElementById("btnCancelRestart").focus();
+      return;
+    }
+    if (state.mode === "roots" && p.groupId) rows.forEach(function (r) { delete p.seen[r[0]]; });
+    else p.seen = {};
+    p.cursor = null; p.backtracking = false; wordFormKey = null;
+    selectCurrent(); save(); document.activeElement.blur(); renderCard();
+  }
+  function closeRestartDialog() {
+    if (typeof restartDialog.close === "function") restartDialog.close(); else restartDialog.removeAttribute("open");
+    restartDialog.hidden = true; restartRequest = null;
+    if (restartFocus && restartFocus.isConnected) restartFocus.focus(); restartFocus = null;
+  }
+  document.getElementById("btnCancelRestart").addEventListener("click", closeRestartDialog);
+  restartDialog.addEventListener("cancel", function (e) { e.preventDefault(); closeRestartDialog(); });
+  document.getElementById("btnConfirmRestart").addEventListener("click", function () {
+    var request = restartRequest, p = activeProgress(); closeRestartDialog();
+    if (!request || !coordinator.writable || homeVisible || !studyEl.classList.contains("on") ||
+        request.mode !== state.mode || (state.mode === "roots" && request.groupId !== (p.groupId || null))) return;
+    restartCurrentRound(false);
+  });
+  document.getElementById("btnRestartRound").addEventListener("click", function () { restartCurrentRound(true); });
+  function renderHome() {
+    var total = BANK.length, kept = pool("all").length, mastered = total - kept;
+    var roots = rootGroupMap["@roots-capable"], basic = rootGroupMap["@roots-basic"];
+    var values = {homeTotal:total,homeMastered:mastered,homeRemaining:kept,homeNormalCount:total,
+      homeRootCount:roots ? roots.words.length : 0,homeBasicCount:basic ? basic.words.length : 0,homeStarCount:pool("starred").length};
+    Object.keys(values).forEach(function (id) { document.getElementById(id).textContent = values[id].toLocaleString("en-US"); });
+    var percent = total ? Math.round(mastered / total * 1000) / 10 : 0;
+    document.getElementById("homePercent").textContent = percent + "%";
+    document.getElementById("homeProgressFill").style.width = percent + "%";
+    document.getElementById("homeProgress").setAttribute("aria-valuenow", String(percent));
+    var p = activeProgress(), label = state.mode === "starred" ? "生词本" : state.mode === "roots" ?
+      (p.groupId === "@roots-basic" ? "直接记忆" : "词根词缀") : "普通背词";
+    var hasProgress = !!(p.cursor || Object.keys(p.seen).length || state.studyActive);
+    document.getElementById("homeLast").textContent = !total ? "没有读取到词库，请检查网页旁的 data 文件夹。" :
+      p.cursor && words.has(p.cursor) ? "上次停在 " + p.cursor + " · " + label :
+      hasProgress ? "上次使用：" + label + " · 学习进度已保留" : "首次打开可以直接开始背词。";
+    document.getElementById("homeContinueLabel").textContent = !total ? "词库未加载" : !kept ? "全部已掌握" : hasProgress ? "继续背词" : "开始背词";
+    document.getElementById("btnHomeContinue").disabled = !kept;
+    document.getElementById("btnHomeNormal").disabled = !total;
+    document.getElementById("btnHomeRoots").disabled = !roots || !roots.words.length;
+    document.getElementById("btnHomeBasic").disabled = !basic || !basic.words.length;
+  }
+  function showHome() {
+    document.activeElement.blur(); homeVisible = true;
+    document.getElementById("setup").classList.remove("on"); studyEl.classList.remove("on"); rootsEl.classList.remove("on");
+    homeEl.classList.add("on"); renderHome(); homeEl.scrollTop = 0;
+  }
+  function resumeLearning() {
+    if (state.mode === "roots") {
+      if (state.studyActive && state.rootScreen !== "study") showRoots(state.rootBrowseGroup);
+      else startRoots(state.rootProgress.groupId);
+    } else startStudy(state.mode);
+  }
+  document.getElementById("btnHome").addEventListener("click", showHome);
+  document.getElementById("btnHeaderLibrary").addEventListener("click", backToSetup);
+  document.getElementById("btnHomeContinue").addEventListener("click", resumeLearning);
+  document.getElementById("btnHomeNormal").addEventListener("click", function () { startStudy("all"); });
+  document.getElementById("btnHomeStars").addEventListener("click", function () { startStudy("starred"); });
+  document.getElementById("btnHomeRoots").addEventListener("click", function () { startRoots("@roots-capable"); });
+  document.getElementById("btnHomeBasic").addEventListener("click", function () { startRoots("@roots-basic"); });
+  document.getElementById("btnHomeProtection").addEventListener("click", function () { document.getElementById("btnProtection").click(); });
+  if (window.StudyAppearance) window.StudyAppearance.sync();
+  function backToSetup() {
+    homeVisible = false; homeEl.classList.remove("on");
+    state.studyActive = false; save();
+    studyEl.classList.remove("on"); rootsEl.classList.remove("on"); document.getElementById("setup").classList.add("on"); render();
+  }
+  document.getElementById("btnStart").addEventListener("click", function () { startStudy("all"); });
+  document.getElementById("btnStudyStars").addEventListener("click", function () { startStudy("starred"); });
+  document.getElementById("btnModeAll").addEventListener("click", function () { startStudy("all"); });
+  document.getElementById("btnModeStars").addEventListener("click", function () { startStudy("starred"); });
+  document.getElementById("btnRoots").addEventListener("click", function () { showRoots(); });
+  document.getElementById("btnModeRoots").addEventListener("click", function () { showRoots(); });
+  document.getElementById("btnUndo").addEventListener("click", undo);
+  document.getElementById("btnBack").addEventListener("click", function () { if (state.mode === "roots") showRoots(); else backToSetup(); });
+  document.getElementById("kPrev").addEventListener("click", previous);
+  document.getElementById("kNext").addEventListener("click", function () { advance(false); });
+  document.getElementById("kOut").addEventListener("click", function () { advance(true); });
+  document.addEventListener("keydown", function (e) {
+    if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    var tag = (e.target.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) {
+      if (e.key === "Escape") e.target.blur(); return;
+    }
+    // Enter activates focused buttons; study Space consistently reveals the meaning.
+    if (tag === "button" && e.key === "Enter") return;
+    if (homeVisible) {
+      if (e.key === "Enter" && !document.getElementById("btnHomeContinue").disabled) {
+        e.preventDefault(); resumeLearning();
+      }
+      return;
+    }
+    if (e.target.closest && e.target.closest("[data-home-nav], #btnTheme, #btnRestartRound") &&
+        (e.key === " " || e.key === "Spacebar")) return;
+    if (e.key === "z" || e.key === "Z") { e.preventDefault(); undo(); return; }
+    if (rootsEl.classList.contains("on")) {
+      if (e.key === "Escape") { e.preventDefault(); backToSetup(); }
+      return;
+    }
+    if (!studyEl.classList.contains("on")) {
+      if (e.key === "Enter") { e.preventDefault(); startStudy("all"); } return;
+    }
+    switch (e.key) {
+      case " ": case "Spacebar": e.preventDefault(); toggle(); break;
+      case "ArrowRight": case "j": case "J": e.preventDefault(); advance(false); break;
+      case "ArrowLeft": e.preventDefault(); previous(); break;
+      case "x": case "X": e.preventDefault(); advance(true); break;
+      case "s": case "S": e.preventDefault(); toggleStar(activeProgress().cursor); break;
+      case "a": case "A": if (document.getElementById("btnWordForm")) { e.preventDefault(); toggleWordForm(); } break;
+      case "Escape": e.preventDefault(); if (state.mode === "roots") showRoots(); else backToSetup(); break;
+    }
+  });
+  function refreshDisplay() {
+    render();
+    homeEl.classList.toggle("on", homeVisible);
+    if (homeVisible) {
+      document.getElementById("setup").classList.remove("on"); rootsEl.classList.remove("on"); studyEl.classList.remove("on");
+      return;
+    }
+    document.getElementById("setup").classList.toggle("on", !state.studyActive);
+    var browsingRoots = state.studyActive && state.mode === "roots" && state.rootScreen !== "study";
+    rootsEl.classList.toggle("on", browsingRoots);
+    studyEl.classList.toggle("on", state.studyActive && !browsingRoots);
+    if (browsingRoots) renderRoots(); else if (state.studyActive) { selectCurrent(); renderCard(); }
+  }
+  function updateAccess() {
+    var writable = coordinator.writable;
+    document.getElementById("btnConfirmRestart").disabled = !writable;
+    document.querySelectorAll(".view, #undoBar").forEach(function (el) { el.inert = el.id !== "home" && !writable; });
+    document.getElementById("tabStatus").textContent = writable ? "本页可学习" : "另一页面正在学习 · 本页只读";
+    document.getElementById("btnTakeover").hidden = writable;
+    if (protection) protection.updateAccess();
+  }
+  function reloadProgress() { load(); refreshDisplay(); updateAccess(); }
+  initMorphology(); initRootTracks();
+  safety = ProgressProtection.createStore({storage:browserStorage,key:LS,words:bankWords,
+    canWrite:function(){return !coordinator || coordinator.writable;},
+    onStatus:function(s){notice.hidden = s.kind === "saved";notice.textContent = s.message;},
+    onConflict:reloadProgress,
+    onSaved:function(data,revision,time){if(protection && !restoring)protection.backup(data,revision,time);}});
+  coordinator = ProgressProtection.createCoordinator(window, LS, function(active){
+    if (active) {
+      reloadProgress();
+      // Migrate legacy/recovered data after acquiring ownership, never from a read-only page.
+      if (readResult.data && (readResult.recovered || readResult.migrated || !JSON.parse(originalRaw || "null")?.storageMeta)) save();
+      if (protection) protection.resumeStoredFolder();
+    } else updateAccess();
+    booted = true;
+  },function(){return protection && protection.drain();});
+  protection = ProgressProtectionUI.create({win:window,api:ProgressProtection,store:safety,coordinator:coordinator,words:bankWords,key:LS,
+    getData:progressData,download:download,
+    restore:function(data){
+      if (!coordinator.writable) return false;
+      restoring = true;
+      try {
+        if (!safety.restore(data)) return false;
+        reloadProgress(); save(); return true;
+      } finally { restoring = false; }
+    }});
+  // Capturing guards also protect dynamically created buttons and keyboard actions.
+  ["click", "keydown", "input"].forEach(function(type){document.addEventListener(type,function(e){
+    var inProtection = e.target.closest && e.target.closest("#protectionBar, #protectionDialog");
+    var inRestart = e.target.closest && e.target.closest("#restartDialog");
+    if (type === "keydown" && !restartDialog.hidden) {
+      e.stopImmediatePropagation(); if (e.key === "Escape") { e.preventDefault(); closeRestartDialog(); } return;
+    }
+    if(type === "keydown" && !document.getElementById("protectionDialog").hidden){
+      e.stopImmediatePropagation(); if(e.key === "Escape"){e.preventDefault();protection.close();} return;
+    }
+    var navigation = e.target.closest && e.target.closest("[data-home-nav], #btnTheme");
+    if(!coordinator.writable && !inProtection && !inRestart && !navigation){e.preventDefault();e.stopImmediatePropagation();}
+  },true);});
+  window.addEventListener("storage",function(e){if(e.key === LS && booted)reloadProgress();});
+  if(coordinator.supported) coordinator.start().then(function(active){if(!active){reloadProgress();booted=true;}});
+  else {
+    reloadProgress(); booted=true;
+    if(readResult.data && (state.studyActive || readResult.migrated))save();
+    protection.resumeStoredFolder();
+  }
+})();
+</script>
+</body>
+</html>

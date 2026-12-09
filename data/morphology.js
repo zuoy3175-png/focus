@@ -1,0 +1,1 @@
+window.MORPHOLOGY = {groups: [], entries: {}};
