@@ -1,11 +1,11 @@
-# foucus 背词
+# focus 背词
 
-**foucus deeply.**
+**focus deeply.**
 一个以单词卡片为中心的六级背词网页。
 
-[体验完整在线版](https://foucus.pages.dev/)
+[体验完整在线版](https://focus6.pages.dev/)
 
-![foucus 浅色首页，含开始背词入口和 immerse 示例卡](docs/screenshots/home.jpg)
+![focus 浅色首页，含开始背词入口和 immerse 示例卡](docs/screenshots/home.jpg)
 
 ## 我为什么做这个
 
@@ -42,6 +42,6 @@
 
 ## 在线版和仓库版
 
-[在线版](https://foucus.pages.dev/)提供 3991 个六级词条。仓库版附带 5 个自写示例词和空的构词索引，可本地体验背词流程。完整词库的再分发许可尚未核实，未随仓库发布。学习进度保存在当前浏览器，换浏览器或网址可通过备份迁移。
+[在线版](https://focus6.pages.dev/)提供 3991 个六级词条。仓库版附带 5 个自写示例词和空的构词索引，可本地体验背词流程。完整词库的再分发许可尚未核实，未随仓库发布。学习进度保存在当前浏览器，换浏览器或网址可通过备份迁移。
 
 仓库代码与示例采用 [MIT 许可](LICENSE)。
